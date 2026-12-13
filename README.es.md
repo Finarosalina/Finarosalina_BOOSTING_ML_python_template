@@ -1,112 +1,72 @@
-# Plantilla de Proyecto de Ciencia de Datos
+[English](README.md) | [Español](README.es.md)
 
-Esta plantilla está diseñada para impulsar proyectos de ciencia de datos proporcionando una configuración básica para conexiones de base de datos, procesamiento de datos, y desarrollo de modelos de aprendizaje automático. Incluye una organización estructurada de carpetas para tus conjuntos de datos y un conjunto de paquetes de Python predefinidos necesarios para la mayoría de las tareas de ciencia de datos.
+# Predicción de diabetes con modelos de boosting
 
-## Estructura
+Comparación de algoritmos de boosting (Gradient Boosting, XGBoost, AdaBoost y LightGBM) para predecir diabetes, priorizando el **recall de la clase diabética**: en un cribado, no detectar a un paciente diabético es más grave que una falsa alarma.
 
-El proyecto está organizado de la siguiente manera:
+Proyecto realizado en el bootcamp de Data Science de 4Geeks Academy (2025).
 
-- **`src/app.py`** → Script principal de Python donde correrá tu proyecto.
-- **`src/explore.ipynb`** → Notebook para exploración y pruebas. Una vez finalizada la exploración, migra el código limpio a `app.py`.
-- **`src/utils.py`** → Funciones auxiliares, como conexión a bases de datos.
-- **`requirements.txt`** → Lista de paquetes de Python necesarios.
-- **`models/`** → Contendrá tus clases de modelos SQLAlchemy.
-- **`data/`** → Almacena los datasets en diferentes etapas:
-  - **`data/raw/`** → Datos sin procesar.
-  - **`data/interim/`** → Datos transformados temporalmente.
-  - **`data/processed/`** → Datos listos para análisis.
+## Datos
 
+- Dataset Pima Indians Diabetes (variables clínicas como embarazos, glucosa, presión arterial, insulina, IMC…), ya limpio y dividido en mi proyecto anterior de Random Forest.
+- 513 muestras de entrenamiento y 129 de test, con 7 variables.
+- Variable objetivo desbalanceada: aproximadamente un tercio son diabéticos (en test, 90 no diabéticos y 39 diabéticos).
 
-## ⚡ Configuración Inicial en Codespaces (Recomendado)
+## Proceso
 
-No es necesario realizar ninguna configuración manual, ya que **Codespaces se configura automáticamente** con los archivos predefinidos que ha creado la academia para ti. Simplemente sigue estos pasos:
+1. Modelos base: Gradient Boosting, XGBoost, AdaBoost y LightGBM.
+2. Ajuste de hiperparámetros con `GridSearchCV` (validación cruzada de 5 folds), usando el **recall** como métrica.
+3. Tratamiento del desbalance en LightGBM con `is_unbalance=True`, más regularización L1/L2 (`reg_alpha`, `reg_lambda`) y árboles menos profundos para reducir el sobreajuste.
+4. Modelos entrenados guardados con `joblib`.
 
-1. **Espera a que el entorno se configure automáticamente**.
-   - Todos los paquetes necesarios y la base de datos se instalarán por sí mismos.
-   - El `username` y `db_name` creados automáticamente están en el archivo **`.env`** en la raíz del proyecto.
-2. **Una vez que Codespaces esté listo, puedes comenzar a trabajar inmediatamente**.
+## Resultados (test)
 
+| Modelo | Accuracy | Recall (diabético) | F1 (diabético) |
+|---|---|---|---|
+| Gradient Boosting | 0,81 | 0,56 | 0,65 |
+| XGBoost | 0,81 | 0,59 | 0,65 |
+| AdaBoost | **0,83** | 0,54 | **0,66** |
+| AdaBoost (GridSearch, recall) | 0,78 | 0,56 | 0,60 |
+| LightGBM (por defecto) | 0,73 | 0,59 | 0,57 |
+| LightGBM (balanceado + regularizado) | 0,72 | **0,64** | 0,58 |
 
-## 💻 Configuración en Local (Solo si no puedes usar Codespaces)
+## Conclusiones
 
-**Prerrequisitos**
+- AdaBoost obtiene la mejor accuracy global, pero no detecta casi la mitad de los diabéticos.
+- LightGBM por defecto sobreajusta mucho (accuracy del 100 % en entrenamiento frente al 73 % en test).
+- Balancear las clases y regularizar LightGBM da el mejor recall (0,64) a costa de algo de accuracy. Es la opción preferible para un cribado.
+- Todos los modelos tienen dificultades con la clase minoritaria, lo que refleja las limitaciones de un dataset pequeño (unos 640 registros).
 
-Asegúrate de tener Python 3.11+ instalado en tu máquina. También necesitarás pip para instalar los paquetes de Python.
+## Posibles mejoras
 
-**Instalación**
+- Ajustar el umbral de decisión con curvas precision-recall.
+- Probar remuestreo (SMOTE) y calibración de probabilidades.
+- Ingeniería de variables (por ejemplo, tratar los ceros en insulina o presión arterial como valores ausentes).
 
-Clona el repositorio del proyecto en tu máquina local.
+## Tecnologías
 
-Navega hasta el directorio del proyecto e instala los paquetes de Python requeridos:
+Python · pandas · NumPy · scikit-learn · XGBoost · LightGBM · joblib · Jupyter
+
+## Estructura del repositorio
+
+```
+data/processed/     # divisiones train/test
+models/             # modelos guardados (.joblib)
+src/
+  explore.ipynb     # modelado y evaluación
+  app.py            # código exportado del notebook
+requirements.txt
+```
+
+## Cómo ejecutarlo
 
 ```bash
 pip install -r requirements.txt
+jupyter notebook src/explore.ipynb
 ```
 
-**Crear una base de datos (si es necesario)**
+Basado en la plantilla de proyectos de data science de 4Geeks Academy.
 
-Crea una nueva base de datos dentro del motor Postgres personalizando y ejecutando el siguiente comando: 
+## Autora
 
-```bash
-$ psql -U postgres -c "DO \$\$ BEGIN 
-    CREATE USER mi_usuario WITH PASSWORD 'mi_contraseña'; 
-    CREATE DATABASE mi_base_de_datos OWNER mi_usuario; 
-END \$\$;"
-```
-Conéctate al motor Postgres para usar tu base de datos, manipular tablas y datos: 
-
-```bash
-$ psql -U mi_usuario -d mi_base_de_datos
-```
-
-¡Una vez que estés dentro de PSQL podrás crear tablas, hacer consultas, insertar, actualizar o eliminar datos y mucho más!
-
-**Variables de entorno**
-
-Crea un archivo .env en el directorio raíz del proyecto para almacenar tus variables de entorno, como tu cadena de conexión a la base de datos:
-
-```makefile
-DATABASE_URL="postgresql://<USUARIO>:<CONTRASEÑA>@<HOST>:<PUERTO>/<NOMBRE_BD>"
-
-#example
-DATABASE_URL="postgresql://mi_usuario:mi_contraseña@localhost:5432/mi_base_de_datos"
-```
-
-## Ejecutando la Aplicación
-
-Para ejecutar la aplicación, ejecuta el script app.py desde la raíz del directorio del proyecto:
-
-```bash
-python src/app.py
-```
-
-## Añadiendo Modelos
-
-Para añadir clases de modelos SQLAlchemy, crea nuevos archivos de script de Python dentro del directorio models/. Estas clases deben ser definidas de acuerdo a tu esquema de base de datos.
-
-Definición del modelo de ejemplo (`models/example_model.py`):
-
-```py
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
-
-Base = declarative_base()
-
-class ExampleModel(Base):
-    __tablename__ = 'example_table'
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True)
-```
-
-## Trabajando con Datos
-
-Puedes colocar tus conjuntos de datos brutos en el directorio data/raw, conjuntos de datos intermedios en data/interim, y los conjuntos de datos procesados listos para el análisis en data/processed.
-
-Para procesar datos, puedes modificar el script app.py para incluir tus pasos de procesamiento de datos, utilizando pandas para la manipulación y análisis de datos.
-
-## Contribuyentes
-
-Esta plantilla fue construida como parte del [Data Science and Machine Learning Bootcamp](https://4geeksacademy.com/us/coding-bootcamps/datascience-machine-learning) de 4Geeks Academy por [Alejandro Sanchez](https://twitter.com/alesanchezr) y muchos otros contribuyentes. Descubre más sobre [los programas BootCamp de 4Geeks Academy](https://4geeksacademy.com/us/programs) aquí.
-
-Otras plantillas y recursos como este se pueden encontrar en la página de GitHub de la escuela.
+María Pais Fajin — [GitHub](https://github.com/Finarosalina) · [LinkedIn](https://www.linkedin.com/in/maria-pais-fajin)
