@@ -1,112 +1,70 @@
-# Data Science Project Boilerplate
+# Diabetes Prediction with Boosting Models
 
-This boilerplate is designed to kickstart data science projects by providing a basic setup for database connections, data processing, and machine learning model development. It includes a structured folder organization for your datasets and a set of pre-defined Python packages necessary for most data science tasks.
+Comparison of boosting algorithms (Gradient Boosting, XGBoost, AdaBoost, LightGBM) to predict diabetes, with a focus on **recall for the diabetic class**: in a screening context, missing a diabetic patient is costlier than a false alarm.
 
-## Structure
+Project completed as part of the 4Geeks Academy Data Science bootcamp (2025).
 
-The project is organized as follows:
+## Data
 
-- **`src/app.py`** → Main Python script where your project will run.
-- **`src/explore.ipynb`** → Notebook for exploration and testing. Once exploration is complete, migrate the clean code to `app.py`.
-- **`src/utils.py`** → Auxiliary functions, such as database connection.
-- **`requirements.txt`** → List of required Python packages.
-- **`models/`** → Will contain your SQLAlchemy model classes.
-- **`data/`** → Stores datasets at different stages:
-  - **`data/raw/`** → Raw data.
-  - **`data/interim/`** → Temporarily transformed data.
-  - **`data/processed/`** → Data ready for analysis.
+- Pima Indians Diabetes dataset (clinical variables such as pregnancies, glucose, blood pressure, insulin, BMI…), already cleaned and split in my previous Random Forest project.
+- 513 training / 129 test samples, 7 features.
+- Imbalanced target: about one third diabetic (test: 90 non-diabetic, 39 diabetic).
 
+## Approach
 
-## ⚡ Initial Setup in Codespaces (Recommended)
+1. Baseline models: Gradient Boosting, XGBoost, AdaBoost and LightGBM.
+2. Hyperparameter tuning with `GridSearchCV` (5-fold CV) using **recall** as the scoring metric.
+3. Class imbalance handled in LightGBM with `is_unbalance=True`, plus L1/L2 regularisation (`reg_alpha`, `reg_lambda`) and shallower trees to reduce overfitting.
+4. Trained models saved with `joblib`.
 
-No manual setup is required, as **Codespaces is automatically configured** with the predefined files created by the academy for you. Just follow these steps:
+## Results (test set)
 
-1. **Wait for the environment to configure automatically**.
-   - All necessary packages and the database will install themselves.
-   - The automatically created `username` and `db_name` are in the **`.env`** file at the root of the project.
-2. **Once Codespaces is ready, you can start working immediately**.
+| Model | Accuracy | Recall (diabetic) | F1 (diabetic) |
+|---|---|---|---|
+| Gradient Boosting | 0.81 | 0.56 | 0.65 |
+| XGBoost | 0.81 | 0.59 | 0.65 |
+| AdaBoost | **0.83** | 0.54 | **0.66** |
+| AdaBoost (GridSearch, recall) | 0.78 | 0.56 | 0.60 |
+| LightGBM (default) | 0.73 | 0.59 | 0.57 |
+| LightGBM (balanced + regularised) | 0.72 | **0.64** | 0.58 |
 
+## Key findings
 
-## 💻 Local Setup (Only if you can't use Codespaces)
+- AdaBoost gives the best overall accuracy, but misses almost half of the diabetic patients.
+- Default LightGBM overfits strongly (train accuracy 100 % vs. 73 % on test).
+- Balancing classes and adding regularisation in LightGBM gives the best recall (0.64), trading some accuracy. This is the preferred option for a screening use case.
+- All models struggle with the minority class, which points to the limits of a small dataset (~640 records).
 
-**Prerequisites**
+## Possible improvements
 
-Make sure you have Python 3.11+ installed on your machine. You will also need pip to install the Python packages.
+- Tune the decision threshold using precision-recall curves.
+- Try resampling (SMOTE) and probability calibration.
+- Feature engineering (e.g. treat zeros in insulin or blood pressure as missing values).
 
-**Installation**
+## Tech stack
 
-Clone the project repository to your local machine.
+Python · pandas · NumPy · scikit-learn · XGBoost · LightGBM · joblib · Jupyter
 
-Navigate to the project directory and install the required Python packages:
+## Repository structure
+
+```
+data/processed/     # train/test splits
+models/             # saved models (.joblib)
+src/
+  explore.ipynb     # modelling and evaluation
+  app.py            # code exported from the notebook
+requirements.txt
+```
+
+## How to run
 
 ```bash
 pip install -r requirements.txt
+jupyter notebook src/explore.ipynb
 ```
 
-**Create a database (if necessary)**
+Built on the 4Geeks Academy data science project template.
 
-Create a new database within the Postgres engine by customizing and executing the following command:
+## Author
 
-```bash
-$ psql -U postgres -c "DO \$\$ BEGIN 
-    CREATE USER my_user WITH PASSWORD 'my_password'; 
-    CREATE DATABASE my_database OWNER my_user; 
-END \$\$;"
-```
-Connect to the Postgres engine to use your database, manipulate tables, and data:
-
-```bash
-$ psql -U my_user -d my_database
-```
-
-Once inside PSQL, you can create tables, run queries, insert, update, or delete data, and much more!
-
-**Environment Variables**
-
-Create a .env file in the root directory of the project to store your environment variables, such as your database connection string:
-
-```makefile
-DATABASE_URL="postgresql://<USER>:<PASSWORD>@<HOST>:<PORT>/<DB_NAME>"
-
-#example
-DATABASE_URL="postgresql://my_user:my_password@localhost:5432/my_database"
-```
-
-## Running the Application
-
-To run the application, execute the app.py script from the root directory of the project:
-
-```bash
-python src/app.py
-```
-
-## Adding Models
-
-To add SQLAlchemy model classes, create new Python script files within the models/ directory. These classes should be defined according to your database schema.
-
-Example model definition (`models/example_model.py`):
-
-```py
-from sqlalchemy.orm import declarative_base
-from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
-
-Base = declarative_base()
-
-class ExampleModel(Base):
-    __tablename__ = 'example_table'
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(unique=True)
-```
-
-## Working with Data
-
-You can place your raw datasets in the data/raw directory, intermediate datasets in data/interim, and processed datasets ready for analysis in data/processed.
-
-To process data, you can modify the app.py script to include your data processing steps, using pandas for data manipulation and analysis.
-
-## Contributors
-
-This template was built as part of the [Data Science and Machine Learning Bootcamp](https://4geeksacademy.com/us/coding-bootcamps/datascience-machine-learning) by 4Geeks Academy by [Alejandro Sanchez](https://twitter.com/alesanchezr) and many other contributors. Learn more about [4Geeks Academy BootCamp programs](https://4geeksacademy.com/us/programs) here.
-
-Other templates and resources like this can be found on the school's GitHub page.
+María Pais Fajin — [GitHub](https://github.com/Finarosalina) · [LinkedIn](https://www.linkedin.com/in/maria-pais-fajin)
